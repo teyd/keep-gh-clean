@@ -18,7 +18,7 @@ import { RepoTable } from './RepoTable'
 
 export function Dashboard() {
   const { data: repos, isPending, error, refetch, isFetching, progress } = useRepos()
-  const { perform, dialog } = useRepoActions()
+  const { perform, dialog, deleteDialog } = useRepoActions()
   const bulk = useBulkActions()
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [sort, setSort] = useState<Sort>({ key: 'pushedAt', desc: true })
@@ -120,7 +120,9 @@ export function Dashboard() {
       />
       {openRepo && <RepoDetail repo={openRepo} onClose={closeDetail} onAction={perform} />}
       {dialog}
+      {deleteDialog}
       {bulk.dialog}
+      {bulk.deleteDialog}
     </div>
   )
 }

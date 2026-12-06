@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useConfirm } from '../components/ConfirmDialog'
+import { useDeleteConfirm } from '../components/DeletePreview'
 import type { Repo } from '../lib/queries'
 import { runQueue } from '../lib/queue'
-import { confirmationFor, verb } from './useRepoActions'
+import { verb } from './useRepoActions'
 import { useRepoAction, type RepoAction } from './useRepos'
 
 export type BulkProgress = { action: RepoAction; total: number; done: number }
@@ -27,6 +28,7 @@ export function applicable(repos: Repo[], action: RepoAction): Repo[] {
 export function useBulkActions() {
   const mutation = useRepoAction()
   const { confirm, dialog } = useConfirm()
+  const { confirmDelete, dialog: deleteDialog } = useDeleteConfirm()
   const [progress, setProgress] = useState<BulkProgress | null>(null)
   const [result, setResult] = useState<BulkResult | null>(null)
 
@@ -34,20 +36,24 @@ export function useBulkActions() {
     const targets = applicable(selected, action)
     if (targets.length === 0) return false
 
-    const options = confirmationFor(targets, action) ?? {
-      title: `${verb(action)[0].toUpperCase()}${verb(action).slice(1)} ${targets.length} repositories?`,
-      body: (
-        <p>
-          {targets
-            .map((r) => r.fullName)
-            .slice(0, 8)
-            .join(', ')}
-          {targets.length > 8 && ` and ${targets.length - 8} more`}.
-        </p>
-      ),
-      confirmLabel: 'Continue',
+    if (action.type === 'delete') {
+      if (!(await confirmDelete(targets))) return false
+    } else {
+      const options = {
+        title: `${verb(action)[0].toUpperCase()}${verb(action).slice(1)} ${targets.length} repositories?`,
+        body: (
+          <p>
+            {targets
+              .map((r) => r.fullName)
+              .slice(0, 8)
+              .join(', ')}
+            {targets.length > 8 && ` and ${targets.length - 8} more`}.
+          </p>
+        ),
+        confirmLabel: 'Continue',
+      }
+      if (!(await confirm(options))) return false
     }
-    if (!(await confirm(options))) return false
 
     setResult(null)
     setProgress({ action, total: targets.length, done: 0 })
@@ -68,5 +74,5 @@ export function useBulkActions() {
     return true
   }
 
-  return { runBulk, progress, result, clearResult: () => setResult(null), dialog }
+  return { runBulk, progress, result, clearResult: () => setResult(null), dialog, deleteDialog }
 }
