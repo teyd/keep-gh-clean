@@ -313,6 +313,115 @@ export async function fetchContributors(gh: GitHub, repo: Repo): Promise<Contrib
   }
 }
 
+export type DeletePreview = {
+  fullName: string
+  visibility: Visibility
+  archived: boolean
+  fork: boolean
+  commits: number
+  openIssues: number
+  openPullRequests: number
+  releases: number
+  stars: number
+  forks: number
+  watchers: number
+  sizeKb: number
+}
+
+type PreviewNode = {
+  nameWithOwner: string
+  visibility: Visibility
+  isArchived: boolean
+  isFork: boolean
+  diskUsage: number | null
+  stargazerCount: number
+  forkCount: number
+  watchers: { totalCount: number }
+  issues: { totalCount: number }
+  pullRequests: { totalCount: number }
+  releases: { totalCount: number }
+  defaultBranchRef: { target: { history?: { totalCount: number } } } | null
+}
+
+const PREVIEW_FIELDS = /* GraphQL */ `
+  nameWithOwner
+  visibility
+  isArchived
+  isFork
+  diskUsage
+  stargazerCount
+  forkCount
+  watchers {
+    totalCount
+  }
+  issues(states: [OPEN]) {
+    totalCount
+  }
+  pullRequests(states: [OPEN]) {
+    totalCount
+  }
+  releases {
+    totalCount
+  }
+  defaultBranchRef {
+    target {
+      ... on Commit {
+        history(first: 1) {
+          totalCount
+        }
+      }
+    }
+  }
+`
+
+/** Repos per request; GitHub rejects queries with too many aliased repository lookups. */
+const PREVIEW_BATCH = 25
+
+function toDeletePreview(n: PreviewNode): DeletePreview {
+  return {
+    fullName: n.nameWithOwner,
+    visibility: n.visibility,
+    archived: n.isArchived,
+    fork: n.isFork,
+    commits: n.defaultBranchRef?.target.history?.totalCount ?? 0,
+    openIssues: n.issues.totalCount,
+    openPullRequests: n.pullRequests.totalCount,
+    releases: n.releases.totalCount,
+    stars: n.stargazerCount,
+    forks: n.forkCount,
+    watchers: n.watchers.totalCount,
+    sizeKb: n.diskUsage ?? 0,
+  }
+}
+
+/**
+ * What a delete would destroy, keyed by full name. Repos the viewer can no longer
+ * read are left out, and the caller shows the counts it did get.
+ */
+export async function fetchDeletePreviews(
+  gh: GitHub,
+  repos: Repo[],
+): Promise<Map<string, DeletePreview>> {
+  const previews = new Map<string, DeletePreview>()
+  for (let start = 0; start < repos.length; start += PREVIEW_BATCH) {
+    const batch = repos.slice(start, start + PREVIEW_BATCH)
+    const variables: Record<string, string> = {}
+    const variablesDecl: string[] = []
+    const selections = batch.map((repo, i) => {
+      variables[`r${i}owner`] = repo.owner
+      variables[`r${i}name`] = repo.name
+      variablesDecl.push(`$r${i}owner: String!`, `$r${i}name: String!`)
+      return `r${i}: repository(owner: $r${i}owner, name: $r${i}name) { ${PREVIEW_FIELDS} }`
+    })
+    const query = `query Preview(${variablesDecl.join(', ')}) { ${selections.join('\n')} }`
+    const data = await graphql<Record<string, PreviewNode | null>>(gh, query, variables)
+    for (const node of Object.values(data)) {
+      if (node) previews.set(node.nameWithOwner, toDeletePreview(node))
+    }
+  }
+  return previews
+}
+
 export async function setVisibility(gh: GitHub, repo: Repo, visibility: Visibility) {
   await gh.request('PATCH /repos/{owner}/{repo}', {
     owner: repo.owner,

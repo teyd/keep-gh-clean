@@ -1,4 +1,5 @@
 import { useConfirm, type ConfirmOptions } from '../components/ConfirmDialog'
+import { useDeleteConfirm } from '../components/DeletePreview'
 import { useToast } from '../components/Toasts'
 import type { Repo } from '../lib/queries'
 import { useRepoAction, type RepoAction } from './useRepos'
@@ -42,18 +43,8 @@ export function confirmationFor(repos: Repo[], action: RepoAction): ConfirmOptio
   const subject = one ? one.fullName : `${repos.length} repositories`
 
   if (action.type === 'delete') {
-    return {
-      title: `Delete ${subject}?`,
-      body: (
-        <p>
-          This permanently deletes {one ? 'the repository' : 'these repositories'}, including all
-          code, issues, pull requests and wikis. It cannot be undone.
-        </p>
-      ),
-      confirmLabel: 'Delete permanently',
-      danger: true,
-      typeToConfirm: one ? one.fullName : `delete ${repos.length} repos`,
-    }
+    // Deletes go through `useDeleteConfirm`, which previews what would be destroyed.
+    return null
   }
 
   if (action.type === 'visibility' && action.visibility === 'PUBLIC') {
@@ -93,6 +84,7 @@ export function useRepoActions() {
   const mutation = useRepoAction()
   const toast = useToast()
   const { confirm, dialog } = useConfirm()
+  const { confirmDelete, dialog: deleteDialog } = useDeleteConfirm()
 
   async function run(repo: Repo, action: RepoAction, { undoable = true } = {}) {
     try {
@@ -113,10 +105,14 @@ export function useRepoActions() {
   }
 
   async function perform(repo: Repo, action: RepoAction) {
-    const options = confirmationFor([repo], action)
-    if (options && !(await confirm(options))) return
+    if (action.type === 'delete') {
+      if (!(await confirmDelete([repo]))) return
+    } else {
+      const options = confirmationFor([repo], action)
+      if (options && !(await confirm(options))) return
+    }
     await run(repo, action)
   }
 
-  return { perform, confirm, dialog }
+  return { perform, confirm, dialog, deleteDialog }
 }
