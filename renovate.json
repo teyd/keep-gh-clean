@@ -8,6 +8,16 @@
     "enabled": true,
     "automerge": true
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The pnpm catalog aliases `vite` to Vite+'s bundled core, which Vite+ requires on the same version as the CLI",
+      "managerFilePatterns": ["/(^|/)pnpm-workspace\\.yaml$/"],
+      "matchStrings": ["vite: npm:@voidzero-dev/vite-plus-core@(?<currentValue>[\\d.]+)"],
+      "depNameTemplate": "@voidzero-dev/vite-plus-core",
+      "datasourceTemplate": "npm"
+    }
+  ],
   "packageRules": [
     {
       "description": "Merge non-breaking updates once CI passes",
