@@ -44,7 +44,7 @@ mise install    # Node 24 + pnpm 12
 pnpm install
 pnpm dev        # dev server
 pnpm check      # format, lint and type-check
-pnpm test       # unit tests
+pnpm test       # unit tests (Vitest)
 pnpm build      # production build in dist/
 ```
 
