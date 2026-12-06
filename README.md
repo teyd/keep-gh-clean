@@ -44,12 +44,13 @@ mise install    # Node 24 + pnpm 12
 pnpm install
 pnpm dev        # dev server
 pnpm check      # format, lint and type-check
+pnpm test       # unit tests
 pnpm build      # production build in dist/
 ```
 
 Build settings (`BASE_PATH`, `SOURCE_URL`) are defined in [`.env.schema`](.env.schema) and can be overridden in `.env.local`.
 
-Pushes to `main` deploy to GitHub Pages. Renovate opens dependency updates every Monday and merges minor and patch updates on its own once CI passes.
+Pushes to `main` deploy to GitHub Pages. Renovate opens dependency updates every Monday and merges minor and patch updates on its own once CI passes. `main` requires a green `check` run before anything can merge.
 
 ---
 
